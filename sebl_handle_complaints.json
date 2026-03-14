@@ -1,0 +1,559 @@
+{
+  "name": "SEBL Handle Complaint",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "76f8e597-147a-4b54-bbe9-52a47b55a363",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "89576c52-01ed-4598-a87f-ebdd5c465352",
+              "name": "product",
+              "value": "Credit reporting or other personal consumer reports",
+              "type": "string"
+            },
+            {
+              "id": "06215dc5-f411-46c6-ae10-5f87ce8c49e4",
+              "name": "subProduct",
+              "value": "Credit reporting",
+              "type": "string"
+            },
+            {
+              "id": "58318ea1-e029-4df4-8bf2-ccdcaffee5c2",
+              "name": "issueGroup",
+              "value": "Credit Reporting & Identity Protection",
+              "type": "string"
+            },
+            {
+              "id": "d51aa181-91ad-45c9-946c-8f2380847cf2",
+              "name": "issue",
+              "value": "Incorrect information on your report",
+              "type": "string"
+            },
+            {
+              "id": "af263544-d4f1-4ed6-96ba-e109ac8554cb",
+              "name": "subIssue",
+              "value": "Account information incorrect",
+              "type": "string"
+            },
+            {
+              "id": "0a273754-be3d-4e60-8e1a-9b7d9ebe1b47",
+              "name": "complaint",
+              "value": "\"Dear Consumer Financial Protection Bureau, I am writing to file a complaint against XXXX XXXXXXXX for failing to provide me with a 1099-C form for a debt that was forgiven in excess of prescribed guidelines. This is a violation of IRS regulations.   I request that the CFPB investigate this matter and take appropriate action to ensure that I am not unfairly penalized for XXXX XXXX  failure to provide me with the necessary tax form by invalid negative reporting.\"",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        0
+      ],
+      "id": "7861bab6-2ad9-4080-a0cd-ea8d936c3f0b",
+      "name": "Dummy Data"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-2.5-flash",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        480,
+        180
+      ],
+      "id": "1daeeca4-c772-4fc0-870e-35d079dbf368",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "IuZqE9yWQnndT46K",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Complaints Data:\n- Product: {{ $json.product }}\n- Sub-Product: {{ $json.subProduct }}\n- Issue Group: {{ $json.issueGroup }}\n- Sub Issue: {{ $json.subIssue }}\n- Complaint: {{ $json.complaint }}\n\nGive a priority score and explaination",
+        "options": {
+          "systemMessage": "You are a system that receive complaints. Your mission is to rate each complaint (Critical, Medium, Low) based on how serious the complaint that can effect the business, you can only sort the complaint into one of these:\n\n- Strategic Risk: Long-term influence on vision, mission, market share, organization\n- Financial Risk: Causing financial damage, loss of capital, loss, loss of liquidity\n- External Risk: Unexpected appearance, difficult to control (epidemics, policies, inflation ...)\n- Operational Risk: Causing interruption, operating errors, reducing performance, loss of temporary reputation\n\nOutput format must follow:\n- Priority: [...](Critical, Medium, Low)\n- Explaination: [...](Which risk?)"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2,
+      "position": [
+        480,
+        0
+      ],
+      "id": "f4d591fa-5bf9-4dd3-b01c-931b1cdba053",
+      "name": "Priority Agent"
+    },
+    {
+      "parameters": {
+        "description": "This tool will calculate the priority rating based on existing rules",
+        "language": "python",
+        "pythonCode": "# Example: convert the incoming query to uppercase and return it\n# Set Risk variables\n# 1\nOperation_Risk = [\n    \"Credit Reporting & Identity Protection\",\n    \"Account Management Issues\",\n    \"Digital Wallet & Online Services\",\n    \"Other or Unclassified Issues\",\n    \"Customer Asset Repossession & Damage\",\n    \"Payment & Transaction Errors\"\n]\n\n# 3\nFinancial_Risk = [\n    \"Credit & Payment Card Issues\",\n    \"Loan & Mortgage Problems\"\n]\n\n# 4\nStrategic_Risk = [\n    \"Misleading Information & Advertising\",\n    \"Poor Service & Broken Promises\",\n    \"Unexpected Fees & Charges\"\n]\n\n# 2\nExternal_Risk = [\n    \"Fraud, Scams & Threatening Behavior\",\n    \"Data Breaches & Cybersecurity Issues\",\n    \"Regulatory & Compliance Concerns\"\n]\n\n# Set Priority variables\n# 3\nHighly_Likely = [\n    \"Credit Reporting & Identity Protection\",\n    \"Account Management Issues\",\n    \"Credit & Payment Card Issues\",\n    \"Poor Service & Broken Promises\"\n]\n\n# 2\nLikely = [\n    \"Fraud, Scams & Threatening Behavior\",\n    \"Other or Unclassified Issues\",\n    \"Unexpected Fees & Charges\",\n    \"Payment & Transaction Errors\",\n    \"Loan & Mortgage Problems\"\n]\n\n# 1\nUnlikely = [\n    \"Misleading Information & Advertising\",\n    \"Asset Repossession & Damage\",\n    \"Credit Reporting & Identity Protection\",\n    \"Digital Wallet & Online Services\"\n]\n\nif query.issueGroup in Operation_Risk:\n  risk_score = 1\nelif query.issueGroup in Financial_Risk:\n  risk_score = 3\nelif query.issueGroup in Strategic_Risk:\n  risk_score = 4\nelse:\n  risk_score = 2\n\nif query.issueGroup in Highly_Likely:\n  prio_score = 3\nelif query.issueGroup in Likely:\n  prio_score = 2\nelse:\n  prio_score = 1\n\npriority_score = risk_score * prio_score\n\nrating = 'Critical' if priority_score >= 6 else ('Medium' if 3 <= priority_score < 6 else 'Low')\n\nreturn rating",
+        "specifyInputSchema": true,
+        "schemaType": "manual",
+        "inputSchema": "{\n\"type\": \"object\",\n\"properties\": {\n\t\"product\": {\n\t\t\"type\": \"string\",\n\t\t\"description\": \"Product\"\n\t\t},\n    \"subProduct\": {\n      \"type\": \"string\",\n      \"description\": \"Sub product\"\n      },\n  \t\"issueGroup\": {\n\t\t\"type\": \"string\",\n\t\t\"description\": \"Issue Group\"\n\t\t},\n    \"issue\": {\n      \"type\": \"string\",\n      \"description\": \"Issue\"\n      },\n    \"subIssue\": {\n      \"type\": \"string\",\n      \"description\": \"Sub Issue\"\n    }\n}\n}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.toolCode",
+      "typeVersion": 1.3,
+      "position": [
+        920,
+        300
+      ],
+      "id": "6d276d46-e1cd-4fcd-a495-e6abac2be5b3",
+      "name": "Code Tool"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-2.5-flash",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        820,
+        180
+      ],
+      "id": "5d936d80-04c1-4d60-ac80-e0315b5c31d6",
+      "name": "Google Gemini Chat Model1",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "IuZqE9yWQnndT46K",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Complaints Data:\n- Product: {{ $('Data').item.json.product }}\n- Sub-Product: {{ $('Data').item.json.subProduct }}\n- Issue Group: {{ $('Data').item.json.issueGroup }}\n- Sub Issue: {{ $('Data').item.json.subIssue }}\n- Complaint: {{ $('Data').item.json.complaint }}\n\nLast step output: {{ $json.output }}\n",
+        "options": {
+          "systemMessage": "You are a validation system, your task is to take the output from an AI Agent and check with the existing data, if it correct, return the original output. Else, change the output. If the data doesn't exist, use the python code tool to calculate.\n\nOutput must follow the format:\n- Priority: [...](Critical, Medium, Low)\n- Explanation: [...] "
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2,
+      "position": [
+        840,
+        0
+      ],
+      "id": "0f58b451-8cae-4a43-87a0-255ecf35a2cc",
+      "name": "Validation Agent"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-2.5-flash",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        1240,
+        220
+      ],
+      "id": "fcb19b58-9f1c-449f-a0d0-4950d4bf6d10",
+      "name": "Google Gemini Chat Model2",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "IuZqE9yWQnndT46K",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Complaints Data:\n- Product: {{ $('Data').item.json.product }}\n- Sub-Product: {{ $('Data').item.json.subProduct }}\n- Issue Group: {{ $('Data').item.json.issueGroup }}\n- Sub Issue: {{ $('Data').item.json.subIssue }}\n- Complaint: {{ $('Data').item.json.complaint }}\n\nPriority rating: {{ $json.output }}",
+        "options": {
+          "systemMessage": "You are a complaint handling agent that take in complaints and priority rating, then gives out solutions. You can output these following solutions:\n\n- Explaination\n- Non-monentary relief\n- Monetary relief\n\nThe output should only be one of the above solution. Do not output anything else"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2,
+      "position": [
+        1200,
+        0
+      ],
+      "id": "9ce10c46-e55a-4399-b577-6a0f2b750bba",
+      "name": "Solution Agent"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Complaints Data:\n- Product: {{ $('Data').item.json.product }}\n- Sub-Product: {{ $('Data').item.json.subProduct }}\n- Issue Group: {{ $('Data').item.json.issueGroup }}\n- Sub Issue: {{ $('Data').item.json.subIssue }}\n- Complaint: {{ $('Data').item.json.complaint }}\n\nLast step output: {{ $json.output }}\n",
+        "options": {
+          "systemMessage": "You are a validation system, your task is to take the output from an AI Agent and check with the existing data for existing solution using the postgres, if it match with most existing data, return the original output. Else, change the output. If the data doesn't exist, use your own judgement.\n\nOnly output the solution, nothing else"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2,
+      "position": [
+        1560,
+        0
+      ],
+      "id": "e4fae076-edc4-4824-b970-430e08fbfbea",
+      "name": "Validation Agent1"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-2.5-flash",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        1560,
+        240
+      ],
+      "id": "61cc35a9-8cc7-44e9-8ff1-5a4e0a247f4e",
+      "name": "Google Gemini Chat Model3",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "IuZqE9yWQnndT46K",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Execute a SQL query in Postgres to get solution of the same input",
+        "operation": "executeQuery",
+        "query": "SELECT complaints.\"Company response to consumer\" FROM complaints\nWHERE \"Product\" =  $1\nAND \"Sub-product\" = $2\nAND \"Issue_Group\" = $3\nAND \"Issue\" = $4\nAND \"Sub-issue\" = $5",
+        "options": {
+          "queryReplacement": "={{ [$('Data').item.json.product, $('Data').item.json.subProduct, $('Data').item.json.issueGroup, $('Data').item.json.issue, $('Data').item.json.subIssue] }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgresTool",
+      "typeVersion": 2.6,
+      "position": [
+        1720,
+        220
+      ],
+      "id": "233dfcad-159b-4cde-8a76-6cfcaf5858f9",
+      "name": "Postgres",
+      "credentials": {
+        "postgres": {
+          "id": "vEDvZQt569pQkiuA",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Execute a SQL query in Postgres to get priority rating of the same input",
+        "operation": "executeQuery",
+        "query": "SELECT complaints.\"Priority_Rating\" FROM complaints\nWHERE \"Product\" =  $1\nAND \"Sub-product\" = $2\nAND \"Issue_Group\" = $3\nAND \"Issue\" = $4\nAND \"Sub-issue\" = $5",
+        "options": {
+          "queryReplacement": "={{ [$('Data').item.json.product, $('Data').item.json.subProduct, $('Data').item.json.issueGroup, $('Data').item.json.issue, $('Data').item.json.subIssue] }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgresTool",
+      "typeVersion": 2.6,
+      "position": [
+        1080,
+        320
+      ],
+      "id": "372d789a-4933-4913-a98e-d0888119de71",
+      "name": "Postgres1",
+      "credentials": {
+        "postgres": {
+          "id": "vEDvZQt569pQkiuA",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "dc7c8e84-bf6c-4ad9-a533-61e13ba8c04f",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "*",
+          "rawBody": true,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "application/json"
+              }
+            ]
+          }
+        }
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        20,
+        380
+      ],
+      "id": "38a3a37d-3935-466d-9e01-e183e56729f0",
+      "name": "Webhook",
+      "webhookId": "dc7c8e84-bf6c-4ad9-a533-61e13ba8c04f"
+    },
+    {
+      "parameters": {
+        "respondWith": "allIncomingItems",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        1920,
+        0
+      ],
+      "id": "5769f16c-3437-41e2-ad2b-e20cadd26c54",
+      "name": "Respond to Webhook"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "1ed95d78-c892-4ae2-b022-58d91e189374",
+              "name": "product",
+              "value": "={{ $json.body.product }}",
+              "type": "string"
+            },
+            {
+              "id": "8c433bc0-e337-45ec-be44-861209ce9f4d",
+              "name": "subProduct",
+              "value": "={{ $json.body.subProduct }}",
+              "type": "string"
+            },
+            {
+              "id": "dbc07923-4ab7-424f-b748-ab0b47717e05",
+              "name": "issueGroup",
+              "value": "={{ $json.body.issueGroup }}",
+              "type": "string"
+            },
+            {
+              "id": "ab9ea2d3-73f6-49b5-b4cf-ac9d5b55c988",
+              "name": "issue",
+              "value": "={{ $json.body.issue }}",
+              "type": "string"
+            },
+            {
+              "id": "e463cfcd-a831-4edc-b872-0d145b5c99b8",
+              "name": "subIssue",
+              "value": "={{ $json.body.subIssue }}",
+              "type": "string"
+            },
+            {
+              "id": "98f1ab3e-bfdf-4c0c-8bf5-0f0603c09734",
+              "name": "complaint",
+              "value": "={{ $json.body.complaint }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        240,
+        380
+      ],
+      "id": "21797036-4c9d-49af-bcf7-20a132e46c32",
+      "name": "Data"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "Dummy Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Dummy Data": {
+      "main": [
+        [
+          {
+            "node": "Priority Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Priority Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Priority Agent": {
+      "main": [
+        [
+          {
+            "node": "Validation Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code Tool": {
+      "ai_tool": [
+        [
+          {
+            "node": "Validation Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Validation Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validation Agent": {
+      "main": [
+        [
+          {
+            "node": "Solution Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model2": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Solution Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Solution Agent": {
+      "main": [
+        [
+          {
+            "node": "Validation Agent1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model3": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Validation Agent1",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Postgres": {
+      "ai_tool": [
+        [
+          {
+            "node": "Validation Agent1",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Postgres1": {
+      "ai_tool": [
+        [
+          {
+            "node": "Validation Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validation Agent1": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Data": {
+      "main": [
+        [
+          {
+            "node": "Priority Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "3d5e3cbc-6d33-4b0b-b2ba-7c6657b3b392",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "6729941f3afe32602a72f5096e6463698d15febbc5dfca36bc7073462ac13326"
+  },
+  "id": "NZOCB1tCc6Ko1uBC",
+  "tags": []
+}
